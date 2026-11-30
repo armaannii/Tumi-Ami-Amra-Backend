@@ -1,6 +1,6 @@
 import express from 'express'
 import cors from 'cors';
-import { MongoClient } from 'mongodb';
+import { MongoClient, ObjectId } from 'mongodb';
 import 'dotenv/config'
 
 const app = express();
@@ -34,6 +34,13 @@ app.get('/event-info', async (req, res) =>{
   const cursor = eventIfno.find({});
   const allEventInfo = await cursor.toArray();
   res.send(allEventInfo);
+})
+
+app.get('/event-info/:eventId', async(req, res) =>{
+    const id = req.params.eventId;
+    const query = {_id: new ObjectId(id)};
+    const result = await eventIfno.findOne(query);
+    res.send(result);
 })
 
 
