@@ -30,6 +30,13 @@ app.get('/', (req, res) =>{
     res.send('Hello!');
 })
 
+app.get('/event-info', async (req, res) =>{
+  const cursor = eventIfno.find({});
+  const allEventInfo = await cursor.toArray();
+  res.send(allEventInfo);
+})
+
+
 
 app.listen(port, (req, res) =>{
     console.log(`Server is running on port ${port}`)
