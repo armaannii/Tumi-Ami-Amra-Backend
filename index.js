@@ -88,6 +88,111 @@ app.delete('/event-info/:eventId', async (req, res) => {
 
 
 
+//when user click on leave this event
+app.delete("/event-joins-user/:eventId", async (req, res) => {
+  const session = client.startSession();
+
+  try {
+    const { eventId } = req.params;
+    const { email } = req.body;
+
+    if (!ObjectId.isValid(eventId)) {
+      return res.status(400).send({
+        message: "Invalid event ID",
+      });
+    }
+
+    const eventObjectId = new ObjectId(eventId);
+
+    await session.withTransaction(async () => {
+      // Delete user's registration
+      const deleteResult = await userJoinedEvent.deleteOne(
+        {
+          eventId: eventObjectId,
+          email,
+        },
+        { session }
+      );
+
+      // Make sure the user was actually registered
+      if (deleteResult.deletedCount === 0) {
+        throw new Error("REGISTRATION_NOT_FOUND");
+      }
+
+      // Decrease attendees by 1
+      const updateResult = await eventInfo.updateOne(
+        {
+          _id: eventObjectId,
+          attendees: { $gt: 0 },
+        },
+        {
+          $inc: { attendees: -1 },
+        },
+        { session }
+      );
+
+      if (updateResult.matchedCount === 0) {
+        throw new Error("EVENT_UPDATE_FAILED");
+      }
+    });
+
+    res.status(200).send({
+      message: "Successfully left the event",
+    });
+  } finally {
+    await session.endSession();
+  }
+});
+
+
+//when user click on join this event
+app.post("/event-joins-user", async (req, res) => {
+  const session = client.startSession();
+
+  try {
+    const { eventId } = req.body;
+
+    // Get authenticated user information
+    const { email, name } = req.body;
+
+    if (!ObjectId.isValid(eventId)) {
+      return res.status(400).send({
+        message: "Invalid event ID",
+      });
+    }
+
+    const eventObjectId = new ObjectId(eventId);
+
+    await session.withTransaction(async () => {
+
+      // Increase attendees by 1
+      await eventInfo.updateOne(
+        { _id: eventObjectId },
+        { $inc: { attendees: 1 } },
+        { session }
+      );
+
+      // Create registration document
+      await userJoinedEvent.insertOne(
+        {
+          eventId: eventObjectId,
+          email,
+          name,
+          createdAt: new Date(),
+        },
+        { session }
+      );
+    });
+
+    res.status(201).send({
+      message: "Successfully joined the event",
+    });
+
+  } finally {
+    await session.endSession();
+  }
+});
+
 
 app.listen(port, (req, res) => {
   console.log(`Server is running on port ${port}`)
