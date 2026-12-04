@@ -79,6 +79,12 @@ app.patch("/event-info/:eventId", async (req, res) => {
   res.send(result);
 });
 
+app.delete('/event-info/:eventId', async (req, res) => {
+  const id = req.params.eventId;
+  const query = { _id: new ObjectId(id) };
+  const result = await eventInfo.deleteOne(query);
+  res.send(result);
+})
 
 
 
