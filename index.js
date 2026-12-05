@@ -41,6 +41,9 @@ app.get('/event-info', async (req, res) => {
 
 app.get('/event-info/:eventId', async (req, res) => {
   const id = req.params.eventId;
+  if (!ObjectId.isValid(id)) {
+    return res.status(404).send({ message: "Event not found" });
+  }
   const query = { _id: new ObjectId(id) };
   const result = await eventInfo.findOne(query);
   res.send(result);
@@ -150,11 +153,9 @@ app.post("/event-joins-user", async (req, res) => {
   const session = client.startSession();
 
   try {
-    const { eventId } = req.body;
+    const { eventId, email, name } = req.body;
 
     // Get authenticated user information
-    const { email, name } = req.body;
-
     if (!ObjectId.isValid(eventId)) {
       return res.status(400).send({
         message: "Invalid event ID",
@@ -178,7 +179,7 @@ app.post("/event-joins-user", async (req, res) => {
           eventId: eventObjectId,
           email,
           name,
-          createdAt: new Date(),
+          joinedAt: new Date(),
         },
         { session }
       );
@@ -191,6 +192,36 @@ app.post("/event-joins-user", async (req, res) => {
   } finally {
     await session.endSession();
   }
+});
+
+
+//Get joined event information
+app.get("/joined-events/:email", async (req, res) => {
+  const email = req.params.email;
+
+  const result = await userJoinedEvent.aggregate([
+    { $match: { email } },
+    {
+      $lookup: {
+        from: "event-info",
+        let: { id: "$eventId" },
+        pipeline: [
+          {
+            $match: {
+              $expr: {
+                $eq: ["$_id", { $toObjectId: "$$id" }],
+              },
+            },
+          },
+        ],
+        as: "eventDetails",
+      },
+    },
+    { $unwind: "$eventDetails" },
+    { $replaceRoot: { newRoot: "$eventDetails" } },
+  ]).toArray();
+
+  res.send(result);
 });
 
 
