@@ -2,6 +2,7 @@ import express from 'express'
 import cors from 'cors';
 import { MongoClient, ObjectId } from 'mongodb';
 import 'dotenv/config'
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -29,6 +30,27 @@ const database = connectedClient.db("TumiAmiAmra");
 const eventInfo = database.collection("event-info");
 const userJoinedEvent = database.collection("joined-user")
 
+const verifyToken = async (req, res, next) =>{
+  const authHeader = req.headers.authorization;
+  if(!authHeader){
+    return res.status(401).send({message: "Unauthorized!"});
+  }
+  const token = authHeader.split(" ")[1];
+  if(!token){
+    return res.status(401).send({message: "Unauthorized!"});
+  }
+  const JWKS = createRemoteJWKSet(
+    new URL("http://localhost:3000/api/auth/jwks")
+  );
+  try{
+    const {payload} = await jwtVerify(token, JWKS);
+    next();
+  } catch (error) {
+    return res.status(500).send({message: "Server Error!"});
+  }
+  console.log(payload);
+}
+
 app.get('/', (req, res) => {
   res.send('Hello!');
 })
@@ -39,7 +61,7 @@ app.get('/event-info', async (req, res) => {
   res.send(allEventInfo);
 })
 
-app.get('/event-info/:eventId', async (req, res) => {
+app.get('/event-info/:eventId', verifyToken, async (req, res) => {
   const id = req.params.eventId;
   if (!ObjectId.isValid(id)) {
     return res.status(404).send({ message: "Event not found" });
@@ -49,7 +71,7 @@ app.get('/event-info/:eventId', async (req, res) => {
   res.send(result);
 })
 
-app.post('/event-info', async (req, res) => {
+app.post('/event-info', verifyToken, async (req, res) => {
   // console.log("Post request received")
   const newEvent = req.body;
   // console.log("new event", newEvent);
