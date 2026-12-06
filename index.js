@@ -8,9 +8,7 @@ const app = express();
 const port = process.env.PORT || 5000;
 
 //middleware
-app.use(cors({
-  origin: "http://localhost:3000",
-}));
+app.use(cors());
 app.use(express.json());
 
 const client = new MongoClient(`${process.env.MONGODB_URL}`);
@@ -40,7 +38,7 @@ const verifyToken = async (req, res, next) =>{
     return res.status(401).send({message: "Unauthorized!"});
   }
   const JWKS = createRemoteJWKSet(
-    new URL("http://localhost:3000/api/auth/jwks")
+    new URL(`${process.env.CLIENT_URL}/api/auth/jwks`)
   );
   try{
     const {payload} = await jwtVerify(token, JWKS);
@@ -48,12 +46,8 @@ const verifyToken = async (req, res, next) =>{
   } catch (error) {
     return res.status(500).send({message: "Server Error!"});
   }
-  console.log(payload);
 }
 
-app.get('/', (req, res) => {
-  res.send('Hello!');
-})
 
 app.get('/event-info', async (req, res) => {
   const cursor = eventInfo.find({});
@@ -61,7 +55,8 @@ app.get('/event-info', async (req, res) => {
   res.send(allEventInfo);
 })
 
-app.get('/event-info/:eventId', verifyToken, async (req, res) => {
+//Event details
+app.get('/event-info/:eventId', async (req, res) => {
   const id = req.params.eventId;
   if (!ObjectId.isValid(id)) {
     return res.status(404).send({ message: "Event not found" });
@@ -71,19 +66,17 @@ app.get('/event-info/:eventId', verifyToken, async (req, res) => {
   res.send(result);
 })
 
+//Create event
 app.post('/event-info', verifyToken, async (req, res) => {
-  // console.log("Post request received")
   const newEvent = req.body;
-  // console.log("new event", newEvent);
   const result = await eventInfo.insertOne(newEvent);
   res.send(result);
 })
 
-app.patch("/event-info/:eventId", async (req, res) => {
-
+//update event information
+app.patch("/event-info/:eventId", verifyToken, async (req, res) => {
   const id = req.params.eventId;
   const updatedEvent = req.body;
-  // console.log("name", updatedEvent);
 
   const filter = { _id: new ObjectId(id) };
 
@@ -104,7 +97,7 @@ app.patch("/event-info/:eventId", async (req, res) => {
   res.send(result);
 });
 
-app.delete('/event-info/:eventId', async (req, res) => {
+app.delete('/event-info/:eventId', verifyToken, async (req, res) => {
   const id = req.params.eventId;
   const query = { _id: new ObjectId(id) };
   const result = await eventInfo.deleteOne(query);
@@ -114,7 +107,7 @@ app.delete('/event-info/:eventId', async (req, res) => {
 
 
 //when user click on leave this event
-app.delete("/event-joins-user/:eventId", async (req, res) => {
+app.delete("/event-joins-user/:eventId", verifyToken, async (req, res) => {
   const session = client.startSession();
 
   try {
@@ -171,7 +164,7 @@ app.delete("/event-joins-user/:eventId", async (req, res) => {
 
 
 //when user click on join this event
-app.post("/event-joins-user", async (req, res) => {
+app.post("/event-joins-user", verifyToken, async (req, res) => {
   const session = client.startSession();
 
   try {
@@ -250,3 +243,5 @@ app.get("/joined-events/:email", async (req, res) => {
 app.listen(port, (req, res) => {
   console.log(`Server is running on port ${port}`)
 })  
+
+export default app;
