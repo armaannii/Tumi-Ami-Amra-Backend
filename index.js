@@ -53,7 +53,7 @@ app.post('/payments/webhook', express.raw({ type: 'application/json' }), async (
     if (!booking) return res.json({ received: true });
     if (event.type === 'checkout.session.completed' && s.payment_status === 'paid') {
       const existing = await paymentsCol.findOne({ checkoutSessionId: s.id });
-      if (!existing) await paymentsCol.insertOne({ bookingId: booking._id, customerId: booking.customerId, customerEmail: booking.customerEmail, equipmentId: booking.equipmentId, equipmentName: booking.equipmentName, checkoutSessionId: s.id, paymentIntentId: s.payment_intent || null, amount: booking.totalAmount, currency: s.currency || 'usd', status: 'paid', createdAt: new Date() });
+      if (!existing) await paymentsCol.insertOne({ bookingId: booking._id, customerId: booking.customerId, customerEmail: booking.customerEmail, equipmentId: booking.equipmentId, equipmentName: booking.equipmentName, checkoutSessionId: s.id, paymentIntentId: s.payment_intent || null, amount: booking.totalAmount, currency: s.currency || 'bdt', status: 'paid', createdAt: new Date() });
       await bookingsCol.updateOne({ _id: booking._id }, { $set: { status: 'confirmed', paymentStatus: 'paid', stripeCheckoutSessionId: s.id, paymentIntentId: s.payment_intent || null, paidAt: new Date(), updatedAt: new Date() } });
     } else if (['checkout.session.expired', 'checkout.session.async_payment_failed'].includes(event.type)) {
       await bookingsCol.updateOne({ _id: booking._id, status: 'pending_payment' }, { $set: { status: 'expired', paymentStatus: 'failed', updatedAt: new Date() } });
@@ -339,7 +339,7 @@ app.post('/bookings', verifyToken, verifyCustomer, async (req, res) => {
   try {
     const session = await stripe.checkout.sessions.create({
       mode: 'payment', success_url: `${CLIENT_URL}/payment-success?session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${CLIENT_URL}/payment-cancelled?bookingId=${insertedId}`,
-      line_items: [{ price_data: { currency: 'usd', product_data: { name: `${eq.name} (${qty} × ${eq.rentalType})` }, unit_amount: Math.round(totalAmount * 100) }, quantity: 1 }],
+      line_items: [{ price_data: { currency: 'bdt', product_data: { name: `${eq.name} (${qty} × ${eq.rentalType})` }, unit_amount: Math.round(totalAmount * 100) }, quantity: 1 }],
       metadata: { bookingId: insertedId.toString(), customerId: req.authUser.id },
       expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
     });
