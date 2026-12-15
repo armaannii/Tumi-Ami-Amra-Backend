@@ -239,7 +239,6 @@ app.get("/joined-events/:email", async (req, res) => {
   res.send(result);
 });
 
-
 app.listen(port, (req, res) => {
   console.log(`Server is running on port ${port}`)
 })  
